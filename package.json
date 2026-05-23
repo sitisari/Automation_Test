@@ -1,0 +1,25 @@
+{
+  "name": "playwright-cucumber-test",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Automation Testing",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --no-experimental-strip-types --import tsx ./node_modules/@cucumber/cucumber/bin/cucumber-js feature/**/*.feature --import steps/**/*.ts --import constant/**/*.ts",
+    "test:dry-run": "cucumber-js --dry-run",
+    "test:smoke": "cucumber-js --tags @smoke"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@cucumber/cucumber": "^10.0.0",
+    "@playwright/test": "^1.40.0",
+    "@types/jquery": "^4.0.0",
+    "@types/node": "^25.9.1",
+    "tsx": "^4.22.3"
+  },
+  "dependencies": {
+    "jquery": "^4.0.0"
+  }
+}
