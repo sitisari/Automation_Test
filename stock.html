@@ -1,0 +1,240 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>License Plate Verification</title>
+  <style>
+    :root {
+      --bg: #f2f3f5;
+      --panel: #f5f5f5;
+      --card: #f8f8f8;
+      --line: #d7d7d7;
+      --ink: #1d232b;
+      --muted: #5a6673;
+      --blue: #1f8ae0;
+      --green: #2ec27e;
+      --green-soft: #dff7eb;
+      --red: #d64a47;
+      --red-soft: #ffe5e3;
+      --orange: #f5a800;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    .page { max-width: 1440px; margin: 0 auto; padding: 24px 18px 40px; }
+    .panel { background: var(--panel); border: 1px solid var(--line); padding: 12px 0 0; }
+    .input-wrap { display: flex; align-items: center; gap: 12px; padding: 0 0 8px; margin: 0 0 12px; }
+    .input-box { flex: 1; display: flex; align-items: center; min-height: 52px; border: 1px solid var(--line); background: white; border-radius: 8px; overflow: hidden; }
+    .input-box input { width: 100%; height: 100%; border: 0; background: transparent; font-size: 18px; padding: 0 14px; color: var(--ink); letter-spacing: 1px; font-family: "Consolas", "Courier New", monospace; }
+    .input-box input:focus { outline: none; }
+    .btn { background: var(--blue); color: #fff; border: none; border-radius: 8px; min-width: 120px; height: 52px; font-size: 14px; font-weight: 700; cursor: pointer; padding: 0 18px; }
+    .btn:disabled { cursor: wait; opacity: 0.72; }
+    .btn.loading { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn.loading::before { content: ''; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.45); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .result { display: none; margin-top: 12px; border-top: 1px solid var(--line); background: rgba(255,255,255,0.12); padding-top: 16px; }
+    .result.visible { display: block; }
+    .title { margin: 0 0 14px; font-size: clamp(22px, 2.4vw, 42px); line-height: 1.35; font-weight: 800; letter-spacing: -0.04em; color: var(--ink); }
+    .title .model { color: var(--orange); }
+    .subtitle { font-size: 18px; color: var(--muted); margin-bottom: 18px; font-weight: 500; }
+    .status-row { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 15px 20px; margin-bottom: 10px; font-size: 17px; line-height: 1.5; }
+    .status-row .label { min-width: 150px; font-weight: 600; }
+    .status-row .check { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: white; flex-shrink: 0; }
+    .status-row.success { background: var(--green-soft); border-color: rgba(46, 194, 126, 0.35); }
+    .status-row.success .check { background: var(--green); }
+    .status-row.success .value { color: var(--green); }
+    .status-row.error { background: var(--red-soft); border-color: rgba(214, 74, 71, 0.26); }
+    .status-row.error .check { background: var(--red); }
+    .status-row.error .value { color: var(--red); }
+    .status-row.warning { background: #fff8e5; border-color: rgba(246, 168, 0, 0.35); }
+    .status-row.warning .check { background: var(--orange); }
+    .status-row.warning .value { color: #a96500; }
+    .error-box { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--red-soft); color: var(--red); display: none; }
+    .error-box.visible { display: block; }
+    @media (max-width: 680px) { .input-wrap { flex-direction: column; align-items: stretch; } .btn { width: 100%; } .status-row { flex-wrap: wrap; } }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="panel">
+      <div class="input-wrap">
+        <div class="input-box">
+          <input id="plateInput" type="text" placeholder="Masukkan nomor polisi" maxlength="12" />
+        </div>
+        <button id="checkBtn" class="btn" type="button">Check !</button>
+      </div>
+
+      <div id="errorBox" class="error-box"></div>
+
+      <div id="resultBox" class="result">
+        <h2 class="title">
+          <span>Vehicle Data - "</span>
+          <span id="vehicleTitle" class="model">TOYOTA Avanza HYBRID | AT | 2026 | HYBRID | 4x2 | 1500 CC</span>
+          <span>"</span>
+        </h2>
+
+        <div class="subtitle">Here is the result :</div>
+
+        <div id="softDeletedRow" class="status-row success">
+          <span class="check">?</span>
+          <span class="label">Soft Deleted</span>
+          <span id="softDeletedValue" class="value">Data Exist</span>
+        </div>
+
+        <div id="catalogueRow" class="status-row success">
+          <span class="check">?</span>
+          <span class="label">Catalogue Status</span>
+          <span id="catalogueValue" class="value">Publish</span>
+        </div>
+
+        <div id="stockRow" class="status-row success">
+          <span class="check">?</span>
+          <span class="label">Stock Status</span>
+          <span id="stockValue" class="value">Publish</span>
+        </div>
+
+        <div id="materialRow" class="status-row success">
+          <span class="check">?</span>
+          <span class="label">Material Code</span>
+          <span id="materialValue" class="value">SR-TY0341152AB2-26</span>
+        </div>
+
+        <div id="validDateRow" class="status-row success">
+          <span class="check">?</span>
+          <span class="label">Valid Date</span>
+          <span id="validDateValue" class="value">2031-07-03</span>
+        </div>
+
+        <div id="basePriceRow" class="status-row success">
+          <span class="check">?</span>
+          <span class="label">Base Price Config</span>
+          <span id="basePriceValue" class="value">Price Already Set</span>
+        </div>
+
+        <div id="reservationRow" class="status-row warning">
+          <span class="check">!</span>
+          <span class="label">Reservation Related</span>
+          <span id="reservationValue" class="value">-</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const plateInput = document.getElementById('plateInput');
+    const checkBtn = document.getElementById('checkBtn');
+    const resultBox = document.getElementById('resultBox');
+    const errorBox = document.getElementById('errorBox');
+    const vehicleTitle = document.getElementById('vehicleTitle');
+    const softDeletedValue = document.getElementById('softDeletedValue');
+    const catalogueValue = document.getElementById('catalogueValue');
+    const stockValue = document.getElementById('stockValue');
+    const materialValue = document.getElementById('materialValue');
+    const validDateValue = document.getElementById('validDateValue');
+    const basePriceValue = document.getElementById('basePriceValue');
+    const reservationValue = document.getElementById('reservationValue');
+
+    function setRow(row, isSuccess) {
+      row.classList.remove('success', 'warning', 'error');
+      row.classList.add(isSuccess ? 'success' : 'warning');
+      const icon = row.querySelector('.check');
+      icon.textContent = isSuccess ? '?' : '!';
+    }
+
+    function formatDateOnly(value) {
+      if (!value) return '-';
+      const match = String(value).match(/^(\d{4}-\d{2}-\d{2})/);
+      if (match) return match[1];
+
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return '-';
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function renderResult(vehicle) {
+      resultBox.classList.add('visible');
+      const title = [vehicle.brand, vehicle.series, vehicle.type].filter(Boolean).join(' ');
+      vehicleTitle.textContent = `${title} | ${vehicle.year || ''} | ${vehicle.engine || ''} | ${vehicle.fuel || ''}`.replace(/\s+/g, ' ').trim();
+
+      softDeletedValue.textContent = vehicle.softDeleted ? 'Data Exist' : 'No Data';
+      setRow(document.getElementById('softDeletedRow'), !vehicle.softDeleted);
+
+      catalogueValue.textContent = 'Publish';
+      setRow(document.getElementById('catalogueRow'), true);
+
+      stockValue.textContent = vehicle.stockStatus || 'Draft';
+      setRow(document.getElementById('stockRow'), vehicle.stockStatus === 'Publish');
+
+      materialValue.textContent = vehicle.materialCode || 'N/A';
+      setRow(document.getElementById('materialRow'), true);
+
+      validDateValue.textContent = formatDateOnly(vehicle.sapValidTo);
+      setRow(document.getElementById('validDateRow'), !!vehicle.sapValidTo);
+
+      basePriceValue.textContent = vehicle.isBasePrice ? 'Price Already Set' : 'Not Set';
+      setRow(document.getElementById('basePriceRow'), !!vehicle.isBasePrice);
+
+      reservationValue.textContent = vehicle.reservationRelated || '-';
+      setRow(document.getElementById('reservationRow'), !vehicle.reservationRelated);
+    }
+
+    function setCheckLoading(isLoading) {
+      checkBtn.disabled = isLoading;
+      checkBtn.classList.toggle('loading', isLoading);
+      checkBtn.setAttribute('aria-busy', String(isLoading));
+      checkBtn.textContent = isLoading ? 'Checking...' : 'Check !';
+    }
+
+    async function checkPlate() {
+      if (checkBtn.disabled) return;
+
+      const plate = plateInput.value.trim();
+      if (!plate) {
+        errorBox.textContent = 'Nomor polisi wajib diisi.';
+        errorBox.classList.add('visible');
+        return;
+      }
+
+      errorBox.classList.remove('visible');
+      errorBox.textContent = '';
+
+      setCheckLoading(true);
+
+      try {
+        const res = await fetch(`/api/stock/check?licensePlate=${encodeURIComponent(plate)}`);
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || 'Data tidak ditemukan');
+        }
+
+        const vehicle = data.vehicle || {};
+        renderResult(vehicle);
+      } catch (err) {
+        resultBox.classList.remove('visible');
+        errorBox.textContent = err.message;
+        errorBox.classList.add('visible');
+      } finally {
+        setCheckLoading(false);
+      }
+    }
+
+    checkBtn.addEventListener('click', checkPlate);
+    plateInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') checkPlate();
+    });
+  </script>
+</body>
+</html>
+
+
+
