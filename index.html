@@ -1,0 +1,147 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payment Simulator</title>
+<style>
+  :root{ --bg:#eef1f4; --panel:#ffffff; --ink:#1b2430; --muted:#64707d; --line:#d5dbe1; --accent:#2a5bd7; --ok:#1f7a5c; --err:#c0392b; }
+  @media (prefers-color-scheme: dark){ :root{ --bg:#14181d; --panel:#1c2229; --ink:#e8ecf0; --muted:#8c98a5; --line:#2e3741; --accent:#7ba2ff; --ok:#4cc29a; --err:#ff7b6b; } }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:32px 16px}
+  main{width:100%;max-width:560px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:20px}
+  .field{margin-bottom:14px}
+  label{display:block;font-weight:600;margin-bottom:6px}
+  select,input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);font:inherit}
+  .row{display:flex;gap:8px;margin-top:12px}
+  .row button{flex:1;padding:10px;border-radius:4px;font:inherit;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--ink)}
+  .row button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button:disabled{opacity:.5;cursor:wait}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  dl{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;margin:18px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+  dt{color:var(--muted)} dd{margin:0;font-family:"IBM Plex Mono",ui-monospace,monospace;word-break:break-all}
+  .msg{margin-top:16px;padding:10px 12px;border-radius:4px;border:1px solid var(--line)}
+  .msg.ok{border-color:var(--ok);color:var(--ok)} .msg.err{border-color:var(--err);color:var(--err)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Payment Simulator</h1>
+  <p class="sub">Pilih tipe pembayaran dan isi data sesuai mode aktif.</p>
+
+  <div class="card">
+    <div class="field">
+      <label for="envSelect">Environment</label>
+      <select id="envSelect">
+        <option value="dev">Dev</option>
+        <option value="staging">Staging</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="termSelect">Tipe</label>
+      <select id="termSelect">
+        <option value="longterm">Long Term</option>
+        <option value="shortterm">Short Term</option>
+        <option value="bus">Bus</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label id="kwLabel" for="kw">Nomor VA</label>
+      <input id="kw" autocomplete="off" placeholder="contoh: 381659999150508" />
+    </div>
+
+    <div class="row">
+      <button id="btnPay" class="primary">Simulasikan bayar</button>
+    </div>
+
+    <dl id="info" hidden>
+      <dt>Invoice Code</dt><dd id="i_inv"></dd>
+      <dt>No. VA</dt><dd id="i_va"></dd>
+      <dt>Xendit ID</dt><dd id="i_xid"></dd>
+      <dt>Amount</dt><dd id="i_amt"></dd>
+    </dl>
+
+    <div id="msg" class="msg" hidden></div>
+  </div>
+</main>
+
+<script>
+let env = 'dev';
+let term = 'longterm';
+const $ = id => document.getElementById(id);
+const rupiah = n => 'Rp ' + Number(n).toLocaleString('id-ID');
+
+function updateTermUi(){
+  const short = ['shortterm', 'bus'].includes(term);
+  $('kwLabel').textContent = 'Nomor VA';
+  $('kw').placeholder = 'contoh: 381659999150508';
+}
+
+$('envSelect').addEventListener('change', e => { env = e.target.value; $('msg').hidden = true; });
+$('termSelect').addEventListener('change', e => { term = e.target.value; updateTermUi(); $('msg').hidden = true; });
+
+function show(type, text){ const m = $('msg'); m.className = 'msg ' + type; m.textContent = text; m.hidden = false; }
+
+async function lookup(){
+  const kw = $('kw').value.trim();
+  if (!kw) { show('err', 'Keyword wajib diisi'); return null; }
+
+  const r = await fetch(`/api/lookup?env=${encodeURIComponent(env)}&term=${encodeURIComponent(term)}&keyword=${encodeURIComponent(kw)}`);
+  const d = await r.json();
+  if (!r.ok){ $('info').hidden = true; show('err', d.error); return null; }
+
+  $('i_inv').textContent = d.invoice_code || d.reservation_no || '-';
+  $('i_va').textContent = d.va_number || '-';
+  $('i_xid').textContent = d.xendit_id || '-';
+  $('i_amt').textContent = d.amount ? rupiah(d.amount) : '-';
+  $('info').hidden = false;
+  $('msg').hidden = true;
+  return d;
+}
+
+$('btnPay').onclick = async () => {
+  const btn = $('btnPay'); btn.disabled = true;
+  try {
+    const d = await lookup(); if (!d) return;
+    const r = await fetch('/api/simulate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ env, term, keyword: $('kw').value.trim() })
+    });
+    const res = await r.json();
+
+    if (r.ok) {
+      show('ok', res.processed
+        ? 'Simulasi payment diterima dan sedang diproses.'
+        : `Simulasi berhasil di ${env} (${term})`);
+    } else {
+      const serverMessage = res?.error;
+      const billingMessage = res?.billingStatus ? ` Status billing terakhir: ${res.billingStatus}.` : '';
+      const msg = serverMessage || res?.xenditResponse?.message || 'Simulasi gagal';
+      const paymentProcessed = /simulated payment.*being processed/i.test(String(res?.data?.message || res?.xenditResponse?.message || ''));
+      const friendly = msg.includes('inactive') ? 'VA tidak aktif, simulasi gagal.' :
+        msg.includes('not found') ? 'Data pembayaran tidak ditemukan.' :
+        msg.includes('required') ? 'Permintaan ke gateway tidak valid.' :
+        (msg.includes('API') ? 'Simulasi gagal pada gateway pembayaran.' : 'Simulasi gagal.');
+      show('err', friendly + billingMessage);
+    }
+  } catch (err) {
+    show('err', 'Simulasi gagal. Silakan coba lagi.');
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+$('kw').addEventListener('keydown', ev => { if (ev.key === 'Enter') $('btnPay').click(); });
+updateTermUi();
+</script>
+</body>
+</html>
+
+
